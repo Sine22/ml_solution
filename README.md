@@ -1,8 +1,9 @@
-# Echo chat with bot-probability classification
+# Echo chat with zero-shot bot classification
 
 This project upgrades the
 [youare.bot quickstart echo bot](https://github.com/open-cu/youarebot-quickstart)
-with a Hugging Face text classifier and a Streamlit chat interface.
+with a multilingual Hugging Face zero-shot classifier and a Streamlit chat
+interface.
 
 Every user message is sent to `/predict` immediately. The FastAPI echo endpoint
 then returns the same text, and the echoed assistant message is classified too.
@@ -10,9 +11,10 @@ Both probabilities appear beside their messages.
 
 ## Features
 
-- FastAPI loads the Hugging Face model during application startup.
+- FastAPI loads a zero-shot NLI model during application startup.
 - `POST /get_message` preserves the official echo-bot contract.
 - `POST /predict` preserves the official classifier contract.
+- Live inference keeps bounded, in-memory history per dialog participant.
 - Streamlit keeps the dialog ID, message history, probabilities, latency, and
   running metrics in `st.session_state`.
 - Each user/echo pair is treated as a repeated measurement:
@@ -29,25 +31,59 @@ python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
 ```
 
-The default model is:
+The default model is a lightweight multilingual NLI checkpoint:
 
 ```text
-Hello-SimpleAI/chatgpt-detector-roberta
+MoritzLaurer/multilingual-MiniLMv2-L6-mnli-xnli
 ```
 
-Override it with any compatible Hugging Face text-classification model:
+It compares the explicit hypotheses `This speaker is human.` and
+`This speaker is a bot.`, then normalizes their entailment scores into
+`is_bot_probability`.
+
+Override it with another compatible zero-shot NLI model:
 
 ```bash
-MODEL_NAME=openai-community/roberta-base-openai-detector \
+MODEL_NAME=facebook/bart-large-mnli \
   ./scripts/run_local.sh
 ```
 
-Set `BOT_LABEL` if the model's generated-text label cannot be detected from its
-name:
+The hypotheses can also be configured:
 
 ```bash
-BOT_LABEL=LABEL_1 ./scripts/run_local.sh
+HUMAN_HYPOTHESIS="This participant is a human." \
+BOT_HYPOTHESIS="This participant is an AI bot." \
+  ./scripts/run_local.sh
 ```
+
+## Kaggle evaluation
+
+Download the five competition files from
+[You Are Bot! v2.0](https://www.kaggle.com/competitions/you-are-bot-2/data)
+after signing in and accepting its rules. Put them under:
+
+```text
+data/you-are-bot-2/
+```
+
+The evaluator builds one row per `(dialog_id, participant_index)`, concatenates
+only that participant's messages, and calculates accuracy, ROC AUC, log loss,
+precision, recall, F1, and inference latency:
+
+```bash
+.venv/bin/python -m pip install -r requirements-dev.txt
+.venv/bin/python scripts/evaluate_zero_shot.py
+```
+
+For a quick smoke test:
+
+```bash
+.venv/bin/python scripts/evaluate_zero_shot.py --limit 32 --batch-size 8
+```
+
+Results are written to `artifacts/zero-shot-evaluation/`.
+The measured quality and error analysis are summarized in
+[HOMEWORK.md](HOMEWORK.md).
 
 ## Run the API and chat together
 
@@ -127,8 +163,7 @@ Response:
 .venv/bin/python -m pytest -q
 ```
 
-The earlier model comparison and validation observations remain in
-[HOMEWORK.md](HOMEWORK.md).
+The completed evaluation observations are recorded in [HOMEWORK.md](HOMEWORK.md).
 
 ## References
 

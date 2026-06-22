@@ -8,6 +8,7 @@ from fastapi import FastAPI
 from fastapi.concurrency import run_in_threadpool
 
 from app.classifier import TextClassifier, classifier_from_environment
+from app.history import ConversationHistory
 from app.schemas import EchoRequest, EchoResponse, PredictRequest, PredictResponse
 
 
@@ -16,6 +17,7 @@ async def lifespan(app: FastAPI):
     classifier = classifier_from_environment()
     await run_in_threadpool(classifier.load)
     app.state.classifier = classifier
+    app.state.history = ConversationHistory()
     yield
 
 
@@ -48,7 +50,14 @@ def get_message(request: EchoRequest) -> EchoResponse:
 @app.post("/predict", response_model=PredictResponse)
 def predict(request: PredictRequest) -> PredictResponse:
     classifier: TextClassifier = app.state.classifier
-    probability = classifier.predict_bot_probability(request.text)
+    history: ConversationHistory = app.state.history
+    participant_text = history.append_and_render(
+        dialog_id=request.dialog_id,
+        participant_index=request.participant_index,
+        message_id=request.id,
+        text=request.text,
+    )
+    probability = classifier.predict_bot_probability(participant_text)
     return PredictResponse(
         id=uuid4(),
         message_id=request.id,

@@ -2,22 +2,26 @@ from __future__ import annotations
 
 import os
 import threading
-from typing import Any
+from typing import Any, Sequence
 
 from transformers import AutoModelForSequenceClassification, AutoTokenizer, pipeline
 
 
-DEFAULT_MODEL_NAME = "Hello-SimpleAI/chatgpt-detector-roberta"
+DEFAULT_MODEL_NAME = "MoritzLaurer/multilingual-MiniLMv2-L6-mnli-xnli"
+DEFAULT_HUMAN_HYPOTHESIS = "This speaker is human."
+DEFAULT_BOT_HYPOTHESIS = "This speaker is a bot."
 
 
 class TextClassifier:
     def __init__(
         self,
         model_name: str,
-        bot_label: str | None = None,
+        human_hypothesis: str = DEFAULT_HUMAN_HYPOTHESIS,
+        bot_hypothesis: str = DEFAULT_BOT_HYPOTHESIS,
     ) -> None:
         self.model_name = model_name
-        self.bot_label = bot_label
+        self.human_hypothesis = human_hypothesis
+        self.bot_hypothesis = bot_hypothesis
         self._pipeline: Any = None
         self._predict_lock = threading.Lock()
 
@@ -31,62 +35,66 @@ class TextClassifier:
 
         tokenizer = AutoTokenizer.from_pretrained(self.model_name)
         model = AutoModelForSequenceClassification.from_pretrained(self.model_name)
+        model.eval()
         self._pipeline = pipeline(
-            "text-classification",
+            "zero-shot-classification",
             model=model,
             tokenizer=tokenizer,
             device=-1,
         )
 
     def predict_bot_probability(self, text: str) -> float:
+        return self.predict_bot_probabilities([text], batch_size=1)[0]
+
+    def predict_bot_probabilities(
+        self,
+        texts: Sequence[str],
+        batch_size: int = 8,
+    ) -> list[float]:
         if self._pipeline is None:
             raise RuntimeError("Classifier model has not been loaded")
+        if not texts:
+            return []
 
-        # Hugging Face pipelines are not guaranteed to be thread-safe.
+        labels = [self.human_hypothesis, self.bot_hypothesis]
         with self._predict_lock:
-            scores = self._pipeline(
-                text,
-                top_k=None,
+            results = self._pipeline(
+                list(texts),
+                candidate_labels=labels,
+                hypothesis_template="{}",
+                multi_label=True,
                 truncation=True,
+                batch_size=batch_size,
             )
 
-        return _bot_probability(scores, self.bot_label)
+        if isinstance(results, dict):
+            results = [results]
+        return [self._bot_probability(result) for result in results]
+
+    def _bot_probability(self, result: dict[str, Any]) -> float:
+        scores = {
+            str(label): float(score)
+            for label, score in zip(result["labels"], result["scores"])
+        }
+        human_score = scores.get(self.human_hypothesis, 0.0)
+        bot_score = scores.get(self.bot_hypothesis, 0.0)
+        denominator = human_score + bot_score
+        if denominator <= 0:
+            return 0.5
+        return _clamp_probability(bot_score / denominator)
 
 
 def classifier_from_environment() -> TextClassifier:
     return TextClassifier(
         model_name=os.getenv("MODEL_NAME", DEFAULT_MODEL_NAME),
-        bot_label=os.getenv("BOT_LABEL"),
-    )
-
-
-def _bot_probability(
-    scores: list[dict[str, Any]],
-    configured_label: str | None,
-) -> float:
-    if configured_label:
-        for result in scores:
-            if str(result["label"]).casefold() == configured_label.casefold():
-                return _clamp_probability(result["score"])
-        labels = ", ".join(str(result["label"]) for result in scores)
-        raise RuntimeError(
-            f"BOT_LABEL={configured_label!r} is not one of the model labels: {labels}"
-        )
-
-    bot_words = ("chatgpt", "fake", "generated", "machine", "bot", "ai")
-    for result in scores:
-        label = str(result["label"]).casefold()
-        if any(word in label for word in bot_words):
-            return _clamp_probability(result["score"])
-
-    for result in scores:
-        if str(result["label"]).casefold() in {"label_1", "1"}:
-            return _clamp_probability(result["score"])
-
-    labels = ", ".join(str(result["label"]) for result in scores)
-    raise RuntimeError(
-        "Could not identify the bot label automatically. "
-        f"Set BOT_LABEL to one of: {labels}"
+        human_hypothesis=os.getenv(
+            "HUMAN_HYPOTHESIS",
+            DEFAULT_HUMAN_HYPOTHESIS,
+        ),
+        bot_hypothesis=os.getenv(
+            "BOT_HYPOTHESIS",
+            DEFAULT_BOT_HYPOTHESIS,
+        ),
     )
 
 
