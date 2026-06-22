@@ -2,6 +2,10 @@
 
 Tested locally on June 19, 2026, on Apple Silicon CPU.
 
+> Historical note: these measurements predate the June 22, 2026 echo-chat
+> upgrade. The current FastAPI service loads the model during startup rather
+> than lazily on the first `/predict` request.
+
 ## 1. Classifier contract
 
 `POST /predict` accepts JSON with:

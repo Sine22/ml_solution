@@ -1,0 +1,90 @@
+from __future__ import annotations
+
+from uuid import UUID
+
+from fastapi.testclient import TestClient
+
+import app.main as main
+
+
+class FakeClassifier:
+    model_name = "test-model"
+    is_loaded = False
+
+    def load(self) -> None:
+        self.is_loaded = True
+
+    def predict_bot_probability(self, text: str) -> float:
+        return 0.75 if "AI" in text else 0.25
+
+
+def test_echo_and_prediction_contract(monkeypatch):
+    classifier = FakeClassifier()
+    monkeypatch.setattr(
+        main,
+        "classifier_from_environment",
+        lambda: classifier,
+    )
+
+    with TestClient(main.app) as client:
+        health = client.get("/health")
+        assert health.status_code == 200
+        assert health.json() == {
+            "status": "ok",
+            "model_name": "test-model",
+            "model_loaded": True,
+        }
+
+        dialog_id = "9f4c8d2a-3b6e-4c1f-9a27-0e7d6b5c2a11"
+        message_id = "1a7b9c3d-2e4f-4a6b-8c1d-5e9f0a2b3c44"
+        echo = client.post(
+            "/get_message",
+            json={
+                "dialog_id": dialog_id,
+                "last_msg_text": "Hello",
+                "last_message_id": message_id,
+            },
+        )
+        assert echo.status_code == 200
+        assert echo.json() == {
+            "new_msg_text": "Hello",
+            "dialog_id": dialog_id,
+        }
+
+        prediction = client.post(
+            "/predict",
+            json={
+                "text": "AI response",
+                "dialog_id": dialog_id,
+                "id": message_id,
+                "participant_index": 1,
+            },
+        )
+        assert prediction.status_code == 200
+        body = prediction.json()
+        UUID(body["id"])
+        assert body["message_id"] == message_id
+        assert body["dialog_id"] == dialog_id
+        assert body["participant_index"] == 1
+        assert body["is_bot_probability"] == 0.75
+
+
+def test_predict_rejects_invalid_uuids(monkeypatch):
+    monkeypatch.setattr(
+        main,
+        "classifier_from_environment",
+        FakeClassifier,
+    )
+
+    with TestClient(main.app) as client:
+        response = client.post(
+            "/predict",
+            json={
+                "text": "Hello",
+                "dialog_id": "not-a-uuid",
+                "id": "also-not-a-uuid",
+                "participant_index": 0,
+            },
+        )
+
+    assert response.status_code == 422
