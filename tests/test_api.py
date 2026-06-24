@@ -23,12 +23,17 @@ class FakeClassifier:
         return 0.75 if "AI" in text else 0.25
 
 
-def test_echo_and_prediction_contract(monkeypatch):
+def test_bot_reply_and_prediction_contract(monkeypatch):
     classifier = FakeClassifier()
     monkeypatch.setattr(
         main,
         "classifier_from_environment",
         lambda: classifier,
+    )
+    monkeypatch.setattr(
+        main,
+        "generate_llm_reply",
+        lambda prompt: f"LLM says: {prompt}",
     )
 
     with TestClient(main.app) as client:
@@ -42,7 +47,7 @@ def test_echo_and_prediction_contract(monkeypatch):
 
         dialog_id = "9f4c8d2a-3b6e-4c1f-9a27-0e7d6b5c2a11"
         message_id = "1a7b9c3d-2e4f-4a6b-8c1d-5e9f0a2b3c44"
-        echo = client.post(
+        reply = client.post(
             "/get_message",
             json={
                 "dialog_id": dialog_id,
@@ -50,9 +55,9 @@ def test_echo_and_prediction_contract(monkeypatch):
                 "last_message_id": message_id,
             },
         )
-        assert echo.status_code == 200
-        assert echo.json() == {
-            "new_msg_text": "Hello",
+        assert reply.status_code == 200
+        assert reply.json() == {
+            "new_msg_text": "LLM says: Hello",
             "dialog_id": dialog_id,
         }
 
@@ -93,6 +98,32 @@ def test_predict_rejects_invalid_uuids(monkeypatch):
         )
 
     assert response.status_code == 422
+
+
+def test_get_message_reports_llm_errors(monkeypatch):
+    monkeypatch.setattr(
+        main,
+        "classifier_from_environment",
+        FakeClassifier,
+    )
+
+    def raise_llm_error(prompt: str) -> str:
+        raise main.LLMError("LLM is unavailable")
+
+    monkeypatch.setattr(main, "generate_llm_reply", raise_llm_error)
+
+    with TestClient(main.app) as client:
+        response = client.post(
+            "/get_message",
+            json={
+                "dialog_id": "9f4c8d2a-3b6e-4c1f-9a27-0e7d6b5c2a11",
+                "last_msg_text": "Hello",
+                "last_message_id": "1a7b9c3d-2e4f-4a6b-8c1d-5e9f0a2b3c44",
+            },
+        )
+
+    assert response.status_code == 502
+    assert response.json() == {"detail": "LLM is unavailable"}
 
 
 def test_zero_shot_scores_are_normalized_to_bot_probability():

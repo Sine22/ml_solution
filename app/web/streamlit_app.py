@@ -68,7 +68,7 @@ def classify_message(
         return None, None, str(error)
 
 
-def get_echo(api_url: str, text: str, message_id: str) -> str:
+def get_bot_reply(api_url: str, text: str, message_id: str) -> str:
     response = requests.post(
         f"{api_url}/get_message",
         json={
@@ -98,17 +98,17 @@ def record_classification(
 
 def record_pair(
     user_probability: float | None,
-    echo_probability: float | None,
+    reply_probability: float | None,
 ) -> None:
-    if user_probability is None or echo_probability is None:
+    if user_probability is None or reply_probability is None:
         return
 
     metrics = st.session_state.metrics
     metrics["completed_turns"] += 1
     metrics["paired_probability_sum"] += (
-        user_probability + echo_probability
+        user_probability + reply_probability
     ) / 2
-    metrics["pair_delta_sum"] += abs(user_probability - echo_probability)
+    metrics["pair_delta_sum"] += abs(user_probability - reply_probability)
 
 
 def probability_label(probability: float | None) -> str:
@@ -131,17 +131,17 @@ def render_message(message: dict[str, Any]) -> None:
 
 
 st.set_page_config(
-    page_title="Echo Classifier",
+    page_title="LLM Bot Classifier",
     page_icon="🤖",
     layout="wide",
     initial_sidebar_state="expanded",
 )
 initialize_state()
 
-st.title("Echo chat with bot-probability scoring")
+st.title("LLM chat with bot-probability scoring")
 st.caption(
-    "Every user message and its echoed reply are classified. "
-    "The paired metric averages the duplicate measurements once per turn."
+    "Every user message and assistant reply are classified. "
+    "The paired metric averages both measurements once per turn."
 )
 
 with st.sidebar:
@@ -170,7 +170,7 @@ with st.sidebar:
 
     st.header("Running metrics")
     st.metric("Messages classified", classified)
-    st.metric("Completed echo pairs", turns)
+    st.metric("Completed reply pairs", turns)
     st.metric("Message mean", f"{average_probability:.1%}")
     st.metric("Paired mean", f"{paired_average:.1%}")
     st.metric("Pair disagreement", f"{average_pair_delta:.3%}")
@@ -181,7 +181,7 @@ with st.sidebar:
         )
 
 if not st.session_state.messages:
-    st.info("Send a message. The assistant will echo it and score both copies.")
+    st.info("Send a message. The assistant will answer and score both messages.")
 
 for stored_message in st.session_state.messages:
     render_message(stored_message)
@@ -208,25 +208,27 @@ if prompt := st.chat_input("Type a message"):
     )
 
     try:
-        echo_text = get_echo(api_url, prompt, user_id)
-        echo_id = str(uuid4())
-        echo_probability, echo_latency, echo_error = classify_message(
-            api_url,
-            text=echo_text,
-            message_id=echo_id,
-            participant_index=1,
+        bot_reply_text = get_bot_reply(api_url, prompt, user_id)
+        bot_reply_id = str(uuid4())
+        bot_reply_probability, bot_reply_latency, bot_reply_error = (
+            classify_message(
+                api_url,
+                text=bot_reply_text,
+                message_id=bot_reply_id,
+                participant_index=1,
+            )
         )
-        record_classification(echo_probability, echo_latency)
-        record_pair(user_probability, echo_probability)
+        record_classification(bot_reply_probability, bot_reply_latency)
+        record_pair(user_probability, bot_reply_probability)
         st.session_state.messages.append(
             {
-                "id": echo_id,
+                "id": bot_reply_id,
                 "role": "assistant",
-                "content": echo_text,
+                "content": bot_reply_text,
                 "participant_index": 1,
-                "probability": echo_probability,
-                "latency_ms": echo_latency,
-                "error": echo_error,
+                "probability": bot_reply_probability,
+                "latency_ms": bot_reply_latency,
+                "error": bot_reply_error,
             }
         )
     except (requests.RequestException, KeyError, TypeError, ValueError) as error:
@@ -234,7 +236,7 @@ if prompt := st.chat_input("Type a message"):
             {
                 "id": str(uuid4()),
                 "role": "assistant",
-                "content": "The echo service is unavailable.",
+                "content": "The bot service is unavailable.",
                 "participant_index": 1,
                 "probability": None,
                 "latency_ms": None,

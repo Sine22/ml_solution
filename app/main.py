@@ -4,11 +4,12 @@ from contextlib import asynccontextmanager
 from typing import Any
 from uuid import uuid4
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.concurrency import run_in_threadpool
 
 from app.classifier import TextClassifier, classifier_from_environment
 from app.history import ConversationHistory
+from app.llm import LLMError, generate_llm_reply
 from app.schemas import EchoRequest, EchoResponse, PredictRequest, PredictResponse
 
 
@@ -22,8 +23,8 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="youare.bot echo classifier",
-    description="Echo-chat API with Hugging Face text classification",
+    title="youare.bot LLM classifier",
+    description="LLM chat API with Hugging Face text classification",
     version="2.0.0",
     lifespan=lifespan,
 )
@@ -41,8 +42,13 @@ def health() -> dict[str, Any]:
 
 @app.post("/get_message", response_model=EchoResponse)
 def get_message(request: EchoRequest) -> EchoResponse:
+    try:
+        new_msg_text = generate_llm_reply(request.last_msg_text)
+    except LLMError as error:
+        raise HTTPException(status_code=502, detail=str(error)) from error
+
     return EchoResponse(
-        new_msg_text=request.last_msg_text,
+        new_msg_text=new_msg_text,
         dialog_id=request.dialog_id,
     )
 

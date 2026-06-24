@@ -1,23 +1,24 @@
-# Echo chat with zero-shot bot classification
+# LLM chat with zero-shot bot classification
 
 This project upgrades the
-[youare.bot quickstart echo bot](https://github.com/open-cu/youarebot-quickstart)
+[youare.bot quickstart bot](https://github.com/open-cu/youarebot-quickstart)
 with a multilingual Hugging Face zero-shot classifier and a Streamlit chat
 interface.
 
-Every user message is sent to `/predict` immediately. The FastAPI echo endpoint
-then returns the same text, and the echoed assistant message is classified too.
-Both probabilities appear beside their messages.
+Every user message is sent to `/predict` immediately. The FastAPI bot endpoint
+then forwards the same prompt to a llama.cpp LLM server, and the assistant
+message is classified too. Both probabilities appear beside their messages.
 
 ## Features
 
 - FastAPI loads a zero-shot NLI model during application startup.
-- `POST /get_message` preserves the official echo-bot contract.
+- `POST /get_message` preserves the official bot contract and returns an LLM
+  answer.
 - `POST /predict` preserves the official classifier contract.
 - Live inference keeps bounded, in-memory history per dialog participant.
 - Streamlit keeps the dialog ID, message history, probabilities, latency, and
   running metrics in `st.session_state`.
-- Each user/echo pair is treated as a repeated measurement:
+- Each user/assistant pair is treated as a repeated measurement:
   - both message probabilities remain visible;
   - the paired mean averages the two predictions once per turn;
   - pair disagreement measures classifier repeatability;
@@ -85,7 +86,28 @@ Results are written to `artifacts/zero-shot-evaluation/`.
 The measured quality and error analysis are summarized in
 [HOMEWORK.md](HOMEWORK.md).
 
-## Run the API and chat together
+## Run with Docker Compose
+
+The compose stack starts a llama.cpp server, the FastAPI backend, and the
+Streamlit chat UI:
+
+```bash
+docker compose up --build
+```
+
+Open:
+
+- Streamlit: <http://127.0.0.1:8501>
+- FastAPI docs: <http://127.0.0.1:8000/docs>
+- llama.cpp server: <http://127.0.0.1:8080>
+
+The LLM service uses `Qwen/Qwen2.5-0.5B-Instruct-GGUF:Q4_K_M` by default and
+caches the downloaded GGUF model in a Docker volume after the first run.
+
+## Run the API and chat locally
+
+For non-Docker local runs, start a llama.cpp-compatible OpenAI chat endpoint on
+`http://127.0.0.1:8080/v1/chat/completions` first, or override `LLM_API_URL`.
 
 ```bash
 ./scripts/run_local.sh
@@ -126,7 +148,7 @@ Response:
 
 ```json
 {
-  "new_msg_text": "Hello",
+  "new_msg_text": "Hello! How can I help?",
   "dialog_id": "9f4c8d2a-3b6e-4c1f-9a27-0e7d6b5c2a11"
 }
 ```

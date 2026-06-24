@@ -1,0 +1,52 @@
+services:
+  llm:
+    image: ghcr.io/ggml-org/llama.cpp:server
+    command:
+      - -hf
+      - Qwen/Qwen2.5-0.5B-Instruct-GGUF:Q4_K_M
+      - --alias
+      - qwen2.5-0.5b-instruct
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8080"
+      - --ctx-size
+      - "4096"
+      - --n-predict
+      - "256"
+    ports:
+      - "8080:8080"
+    volumes:
+      - llama-cache:/root/.cache
+
+  fastapi:
+    build: .
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000
+    environment:
+      LLM_API_URL: http://llm:8080/v1/chat/completions
+      LLM_MODEL: qwen2.5-0.5b-instruct
+      LLM_TIMEOUT_SECONDS: "120"
+    depends_on:
+      - llm
+    ports:
+      - "8000:8000"
+    volumes:
+      - classifier-cache:/root/.cache/huggingface
+
+  streamlit:
+    build: .
+    command: >
+      streamlit run app/web/streamlit_app.py
+      --server.address=0.0.0.0
+      --server.port=8501
+    environment:
+      API_URL: http://fastapi:8000
+      REQUEST_TIMEOUT_SECONDS: "120"
+    depends_on:
+      - fastapi
+    ports:
+      - "8501:8501"
+
+volumes:
+  classifier-cache:
+  llama-cache:

@@ -1,1 +1,1 @@
-"""Streamlit client for the echo classifier."""
+"""Streamlit client for the LLM classifier."""
