@@ -1,0 +1,1 @@
+Baseline LoRA adapter: small rank, light dropout, higher learning rate.

@@ -1,4 +1,74 @@
-# You Are Bot! v2.0 zero-shot classifier
+# You Are Bot! v2.0 MLflow LoRA experiments
+
+## MLflow tracking submission
+
+Screenshot of the MLflow UI with the logged LoRA runs:
+
+![MLflow UI with LoRA runs](docs/mlflow-ui-runs.png)
+
+The MLflow tracking store is committed under `mlruns/`. To view the run
+comparison UI from this checkout:
+
+```bash
+.venv/bin/python -m pip install -r requirements.txt -r requirements-dev.txt
+.venv/bin/mlflow server \
+  --backend-store-uri ./mlruns \
+  --default-artifact-root ./mlruns \
+  --host 127.0.0.1 \
+  --port 5000
+```
+
+Open <http://127.0.0.1:5000> and select the `you-are-bot-lora` experiment.
+
+To reproduce the sweep:
+
+```bash
+./scripts/run_lora_experiments.sh
+```
+
+The script follows the MLflow quickstart flow: start the MLflow server, set the
+tracking URI to `http://127.0.0.1:5000`, then train and log runs.
+
+## LoRA setup
+
+Base NLP model:
+
+```text
+MoritzLaurer/multilingual-MiniLMv2-L6-mnli-xnli
+```
+
+Task: binary sequence classification for whether a participant is a bot.
+Training examples are built from `train.json` by concatenating messages for
+each `(dialog_id, participant_index)` and joining labels from `ytrain.csv`.
+
+Every MLflow run logs:
+
+- model name;
+- LoRA rank, alpha, dropout, and target modules;
+- learning rate, batch size, epochs, max sequence length, train rows, and
+  validation rows;
+- validation loss, accuracy, F1, precision, and recall;
+- PEFT adapter weights as `lora_adapter/adapter_model.safetensors`;
+- validation predictions, `run_summary.json`, and a short note.
+
+## Logged runs
+
+| Run | LoRA config | Training config | Validation metrics |
+|---|---|---|---|
+| `lora-r16-alpha32-dropout005-lr5e-4-2epochs` | rank 16, alpha 32, dropout 0.05 | lr 5e-4, batch 16, 2 epochs, 1,024 train rows, 384 validation rows | accuracy 0.7266, F1 0.5679, precision 0.8023, recall 0.4395, loss 0.5631 |
+| `lora-r8-alpha16-dropout010-lr2e-4` | rank 8, alpha 16, dropout 0.10 | lr 2e-4, batch 16, 1 epoch, 512 train rows, 256 validation rows | accuracy 0.6367, F1 0.2677, precision 0.7727, recall 0.1619, loss 0.6463 |
+| `lora-r4-alpha8-dropout005-lr3e-4` | rank 4, alpha 8, dropout 0.05 | lr 3e-4, batch 16, 1 epoch, 512 train rows, 256 validation rows | accuracy 0.6367, F1 0.2677, precision 0.7727, recall 0.1619, loss 0.6474 |
+| `lora-r8-alpha32-dropout020-lr1e-4` | rank 8, alpha 32, dropout 0.20 | lr 1e-4, batch 16, 1 epoch, 512 train rows, 256 validation rows | accuracy 0.6367, F1 0.2560, precision 0.8000, recall 0.1524, loss 0.6644 |
+
+## Best run
+
+The best run is `lora-r16-alpha32-dropout005-lr5e-4-2epochs`. It has the
+highest validation F1 (`0.5679`), highest accuracy (`0.7266`), and lowest
+validation loss (`0.5631`). It also improves recall substantially over the
+one-epoch runs while keeping precision high, so it catches more bot
+participants without becoming much noisier.
+
+# Previous zero-shot baseline
 
 Evaluated locally on June 22, 2026, on Apple Silicon CPU.
 

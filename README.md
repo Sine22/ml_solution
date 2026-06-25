@@ -86,6 +86,46 @@ Results are written to `artifacts/zero-shot-evaluation/`.
 The measured quality and error analysis are summarized in
 [HOMEWORK.md](HOMEWORK.md).
 
+## MLflow LoRA experiments
+
+The LoRA fine-tuning homework uses the same participant-level bot/human
+dataset table as the zero-shot evaluator. It fine-tunes a PEFT LoRA adapter on
+top of:
+
+```text
+MoritzLaurer/multilingual-MiniLMv2-L6-mnli-xnli
+```
+
+Install the MLflow/LoRA dependencies and start MLflow:
+
+```bash
+.venv/bin/python -m pip install -r requirements.txt -r requirements-dev.txt
+.venv/bin/mlflow server \
+  --backend-store-uri ./mlruns \
+  --default-artifact-root ./mlruns \
+  --host 127.0.0.1 \
+  --port 5000
+```
+
+In a second shell, run the experiment sweep:
+
+```bash
+./scripts/run_lora_experiments.sh
+```
+
+Open the run comparison UI at <http://127.0.0.1:5000>. The committed
+`mlruns/` file store contains the generated LoRA runs, so the UI can also be
+opened directly from this checkout.
+
+Each MLflow run logs:
+
+- base model name;
+- LoRA rank, alpha, dropout, and target modules;
+- learning rate, batch size, epoch count, max length, and data split sizes;
+- validation loss, accuracy, precision, recall, and F1;
+- PEFT adapter weights under `lora_adapter/`;
+- validation predictions, `run_summary.json`, and a short run note.
+
 ## Run with Docker Compose
 
 The compose stack starts a llama.cpp server, the FastAPI backend, and the

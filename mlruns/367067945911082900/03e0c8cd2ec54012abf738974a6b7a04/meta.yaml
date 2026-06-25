@@ -1,0 +1,14 @@
+artifact_uri: /Users/unit/Documents/ml_solution/mlruns/367067945911082900/03e0c8cd2ec54012abf738974a6b7a04/artifacts
+end_time: 1782403021112
+entry_point_name: ''
+experiment_id: '367067945911082900'
+lifecycle_stage: active
+run_id: 03e0c8cd2ec54012abf738974a6b7a04
+run_name: lora-r8-alpha32-dropout020-lr1e-4
+source_name: ''
+source_type: 4
+source_version: ''
+start_time: 1782403017065
+status: 3
+tags: []
+user_id: unit

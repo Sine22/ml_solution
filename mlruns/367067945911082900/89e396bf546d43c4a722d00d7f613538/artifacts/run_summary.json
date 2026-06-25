@@ -1,0 +1,26 @@
+{
+  "model_name": "MoritzLaurer/multilingual-MiniLMv2-L6-mnli-xnli",
+  "lora": {
+    "rank": 16,
+    "alpha": 32,
+    "dropout": 0.05,
+    "target_modules": "query,value"
+  },
+  "training": {
+    "learning_rate": 0.0005,
+    "batch_size": 16,
+    "epochs": 2,
+    "max_length": 128
+  },
+  "final_validation_metrics": {
+    "val_loss": 0.5631361355384191,
+    "val_accuracy": 0.7265625,
+    "val_precision": 0.8023255813953488,
+    "val_recall": 0.4394904458598726,
+    "val_f1": 0.5679012345679012
+  },
+  "trainable_params": 296066,
+  "total_params": 107290756,
+  "trainable_percent": 0.27594735188556224,
+  "notes": "Higher-capacity LoRA adapter trained for two epochs on a larger subset."
+}

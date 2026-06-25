@@ -1,0 +1,26 @@
+{
+  "model_name": "MoritzLaurer/multilingual-MiniLMv2-L6-mnli-xnli",
+  "lora": {
+    "rank": 8,
+    "alpha": 16,
+    "dropout": 0.1,
+    "target_modules": "query,value"
+  },
+  "training": {
+    "learning_rate": 0.0002,
+    "batch_size": 16,
+    "epochs": 1,
+    "max_length": 128
+  },
+  "final_validation_metrics": {
+    "val_loss": 0.6463112309575081,
+    "val_accuracy": 0.63671875,
+    "val_precision": 0.7727272727272727,
+    "val_recall": 0.1619047619047619,
+    "val_f1": 0.2677165354330709
+  },
+  "trainable_params": 222338,
+  "total_params": 107217028,
+  "trainable_percent": 0.2073719111109851,
+  "notes": "Wider LoRA adapter with moderate dropout and a lower learning rate."
+}

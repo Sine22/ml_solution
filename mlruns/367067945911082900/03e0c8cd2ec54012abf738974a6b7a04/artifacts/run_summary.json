@@ -1,0 +1,26 @@
+{
+  "model_name": "MoritzLaurer/multilingual-MiniLMv2-L6-mnli-xnli",
+  "lora": {
+    "rank": 8,
+    "alpha": 32,
+    "dropout": 0.2,
+    "target_modules": "query,value"
+  },
+  "training": {
+    "learning_rate": 0.0001,
+    "batch_size": 16,
+    "epochs": 1,
+    "max_length": 128
+  },
+  "final_validation_metrics": {
+    "val_loss": 0.6644140928983688,
+    "val_accuracy": 0.63671875,
+    "val_precision": 0.8,
+    "val_recall": 0.1523809523809524,
+    "val_f1": 0.256
+  },
+  "trainable_params": 222338,
+  "total_params": 107217028,
+  "trainable_percent": 0.2073719111109851,
+  "notes": "Same LoRA rank with larger alpha, heavier dropout, and the most conservative learning rate."
+}

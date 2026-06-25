@@ -4,4 +4,6 @@ __pycache__/
 .DS_Store
 .streamlit/
 artifacts/
+!mlruns/**/artifacts/
+!mlruns/**/artifacts/**
 data/

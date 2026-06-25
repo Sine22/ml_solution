@@ -1,0 +1,1 @@
+Higher-capacity LoRA adapter trained for two epochs on a larger subset.
