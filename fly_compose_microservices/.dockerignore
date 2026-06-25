@@ -1,0 +1,7 @@
+.git
+.pytest_cache
+__pycache__/
+*.py[cod]
+fly.generated.toml
+docker-compose.fly.yml
+

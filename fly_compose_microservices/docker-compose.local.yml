@@ -1,0 +1,57 @@
+services:
+  api:
+    build: ./api_service
+    environment:
+      APP_PORT: "8000"
+      CLASSIFIER_URL: http://classifier:8000
+      DATABASE_URL: postgresql://app:app@postgres:5432/app
+      REQUEST_TIMEOUT_SECONDS: "2.0"
+      DB_CONNECT_RETRIES: "45"
+      DB_CONNECT_SLEEP_SECONDS: "1.0"
+    depends_on:
+      classifier:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    ports:
+      - "8013:8000"
+
+  classifier:
+    build: ./classifier_service
+    environment:
+      APP_PORT: "8000"
+      MODEL_NAME: keyword-bot-classifier
+      MODEL_VERSION: local-v1
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=5)"
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    ports:
+      - "8014:8000"
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: app
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U app -d app
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    ports:
+      - "5434:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+
+volumes:
+  postgres-data:
+

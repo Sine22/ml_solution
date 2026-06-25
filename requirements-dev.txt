@@ -1,3 +1,5 @@
 -r requirements.txt
+-r fly_compose_microservices/api_service/requirements.txt
+-r fly_compose_microservices/classifier_service/requirements.txt
 httpx==0.28.1
 pytest==8.4.2
