@@ -45,6 +45,10 @@ def test_bot_reply_and_prediction_contract(monkeypatch):
             "model_loaded": True,
         }
 
+        root = client.get("/")
+        assert root.status_code == 200
+        assert root.json()["predict"] == "/predict"
+
         dialog_id = "9f4c8d2a-3b6e-4c1f-9a27-0e7d6b5c2a11"
         message_id = "1a7b9c3d-2e4f-4a6b-8c1d-5e9f0a2b3c44"
         reply = client.post(

@@ -25,6 +25,16 @@ message is classified too. Both probabilities appear beside their messages.
   - duplicate text is not treated as two independent samples in the turn-level
     metric.
 
+## Submission package
+
+- GitHub repository: <https://github.com/Sine22/ml_solution>
+- Fly.io URL after deployment: <https://ml-solution-youarebot.fly.dev>
+- Demo checklist: [docs/SUBMISSION.md](docs/SUBMISSION.md)
+- Presentation deck: `outputs/ml_solution_demo.pptx`
+
+The Fly URL is configured by `fly.toml`. Verify it after `fly deploy`; if the
+app name is unavailable, choose a new Fly app name and update the URL.
+
 ## Setup
 
 ```bash
@@ -128,8 +138,8 @@ Each MLflow run logs:
 
 ## Run with Docker Compose
 
-The compose stack starts a llama.cpp server, the FastAPI backend, and the
-Streamlit chat UI:
+The compose stack starts MLflow, a llama.cpp server, the FastAPI backend, and
+the Streamlit chat UI:
 
 ```bash
 docker compose up --build
@@ -139,10 +149,29 @@ Open:
 
 - Streamlit: <http://127.0.0.1:8501>
 - FastAPI docs: <http://127.0.0.1:8000/docs>
+- MLflow UI: <http://127.0.0.1:5000>
 - llama.cpp server: <http://127.0.0.1:8080>
 
 The LLM service uses `Qwen/Qwen2.5-0.5B-Instruct-GGUF:Q4_K_M` by default and
 caches the downloaded GGUF model in a Docker volume after the first run.
+
+## Deploy FastAPI to Fly.io
+
+The repository includes `fly.toml` for a single FastAPI web process:
+
+```bash
+fly launch --copy-config
+fly deploy
+fly status
+```
+
+After deployment, open:
+
+- Public API: <https://ml-solution-youarebot.fly.dev>
+- Public FastAPI docs: <https://ml-solution-youarebot.fly.dev/docs>
+
+If the configured app name is already taken, pick another Fly app name and use
+the matching `https://<app-name>.fly.dev` URL in the submission.
 
 ## Run the API and chat locally
 

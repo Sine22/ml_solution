@@ -30,6 +30,17 @@ app = FastAPI(
 )
 
 
+@app.get("/")
+def root() -> dict[str, str]:
+    return {
+        "service": "youare.bot LLM classifier",
+        "docs": "/docs",
+        "health": "/health",
+        "predict": "/predict",
+        "get_message": "/get_message",
+    }
+
+
 @app.get("/health")
 def health() -> dict[str, Any]:
     classifier: TextClassifier = app.state.classifier
