@@ -1,4 +1,6 @@
 fastapi==0.115.12
+mlflow==3.1.1
+pandas==2.2.3
 requests==2.32.5
 streamlit==1.43.1
 torch==2.7.1

@@ -1,0 +1,95 @@
+services:
+  mlflow:
+    build: .
+    command: sh scripts/start_mlflow.sh
+    environment:
+      MLFLOW_BACKEND_STORE_URI: sqlite:////mlflow/mlflow.db
+      MLFLOW_ARTIFACTS_DESTINATION: /mlflow/artifacts
+      MLFLOW_EXPERIMENT_NAME: bot-classifier
+      MLFLOW_REGISTERED_MODEL_NAME: bot-probability-classifier
+      MLFLOW_MODEL_ALIAS: champion
+    ports:
+      - "5000:5000"
+    volumes:
+      - mlflow-data:/mlflow
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/health', timeout=5)"
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  classifier:
+    build: .
+    command: uvicorn app.classifier_service:app --host 0.0.0.0 --port 8000
+    environment:
+      CLASSIFIER_SOURCE: mlflow
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+      MLFLOW_MODEL_URI: models:/bot-probability-classifier@champion
+      MLFLOW_MODEL_TEXT_COLUMN: text
+    depends_on:
+      mlflow:
+        condition: service_healthy
+    expose:
+      - "8000"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5)"
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  llm:
+    image: ghcr.io/ggml-org/llama.cpp:server
+    command:
+      - -hf
+      - Qwen/Qwen2.5-0.5B-Instruct-GGUF:Q4_K_M
+      - --alias
+      - qwen2.5-0.5b-instruct
+      - --host
+      - 0.0.0.0
+      - --port
+      - "11434"
+      - --ctx-size
+      - "4096"
+      - --n-predict
+      - "256"
+    expose:
+      - "11434"
+    volumes:
+      - llama-cache:/root/.cache
+    healthcheck:
+      test:
+        - CMD
+        - curl
+        - -f
+        - http://localhost:11434/health
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  orchestrator:
+    build: .
+    command: uvicorn app.orchestrator:app --host 0.0.0.0 --port 8000
+    environment:
+      CLASSIFIER_URL: http://classifier:8000/predict
+      LLM_API_URL: http://llm:11434/v1/chat/completions
+      LLM_MODEL: qwen2.5-0.5b-instruct
+      LLM_TIMEOUT_SECONDS: "120"
+    depends_on:
+      classifier:
+        condition: service_healthy
+      llm:
+        condition: service_started
+    ports:
+      - "8000:8000"
+
+volumes:
+  mlflow-data:
+  llama-cache:
